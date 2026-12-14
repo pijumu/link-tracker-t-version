@@ -6,7 +6,6 @@ import backend.academy.scrapper.exception.ChatAlreadyRegisteredException;
 import backend.academy.scrapper.exception.ChatNotFoundException;
 import backend.academy.scrapper.exception.NoSuchLinkException;
 import backend.academy.scrapper.exception.UrlNotFoundException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +26,7 @@ public class GlobalExceptionHandler {
                 "CHAT_ALREADY_REGISTERED",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -38,7 +37,7 @@ public class GlobalExceptionHandler {
                 "CHAT_NOT_FOUND",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 
     @ResponseStatus(HttpStatus.CONFLICT)
@@ -49,7 +48,7 @@ public class GlobalExceptionHandler {
                 "URL_ALREADY_TRACKED",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -60,7 +59,7 @@ public class GlobalExceptionHandler {
                 "URL_NOT_FOUND",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -71,7 +70,7 @@ public class GlobalExceptionHandler {
                 "URL_NOT_FOUND",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
@@ -86,7 +85,7 @@ public class GlobalExceptionHandler {
                 "VALIDATION_ERROR",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -98,6 +97,6 @@ public class GlobalExceptionHandler {
                 "CHAT_NOT_FOUND",
                 e.getClass().getName(),
                 e.getMessage(),
-                Arrays.stream(e.getStackTrace()).map(Object::toString).collect(Collectors.toList()));
+                List.of());
     }
 }

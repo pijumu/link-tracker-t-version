@@ -1,108 +1,59 @@
 package backend.academy.bot.test.unit;
 
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 import backend.academy.bot.repository.RedisCacheListCommandRepository;
 import backend.academy.dto.dto.LinkResponse;
 import backend.academy.dto.dto.ListLinksResponse;
-import java.util.Collections;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.util.List;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
-@ExtendWith(MockitoExtension.class)
-public class RedisCacheListCommandRepositoryTest {
-    @Mock
-    RedisTemplate<String, Object> redisTemplate;
+class RedisCacheListCommandRepositoryTest {
+    private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
+    @SuppressWarnings("unchecked")
+    private final ValueOperations<String, String> values = mock(ValueOperations.class);
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final RedisCacheListCommandRepository repository = new RedisCacheListCommandRepository(redis, mapper);
 
-    @Mock
-    ValueOperations<String, Object> valueOperations;
-
-    @InjectMocks
-    RedisCacheListCommandRepository repository;
-
-    @Test
-    @DisplayName("Проверка метода добавление. Позитивный сценарий.")
-    void test1() {
-        // Arrange
-        Long chatId = 1L;
-        var links = new ListLinksResponse(
-                List.of(
-                        new LinkResponse(
-                                1L,
-                                "https://github.com/pijumu/ASL-Recognition-Model",
-                                Collections.emptyList(),
-                                List.of("filter1", "filter2")),
-                        new LinkResponse(
-                                1L,
-                                "https://github.com/TaTaTa/PuPuPU",
-                                List.of("tag1", "tag2"),
-                                Collections.emptyList())),
-                2);
-        var keyCaptor = ArgumentCaptor.forClass(String.class);
-        var valueCaptor = ArgumentCaptor.forClass(ListLinksResponse.class);
-
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-
-        // Act
-        repository.put(chatId, links);
-
-        // Assert
-        verify(valueOperations).set(keyCaptor.capture(), valueCaptor.capture());
-
-        Assertions.assertEquals("list:1", keyCaptor.getValue());
-        Assertions.assertEquals(links, valueCaptor.getValue());
+    @BeforeEach
+    void setup() {
+        when(redis.opsForValue()).thenReturn(values);
     }
 
     @Test
-    @DisplayName("Проверка метода получения. Позитивный сценарий.")
-    void test2() {
-        // Arrange
-        Long chatId = 1L;
+    void cachedRecordsRoundTripWithBoundedLifetime() {
         var links = new ListLinksResponse(
-                List.of(
-                        new LinkResponse(
-                                1L,
-                                "https://github.com/pijumu/ASL-Recognition-Model",
-                                Collections.emptyList(),
-                                List.of("filter1", "filter2")),
-                        new LinkResponse(
-                                1L,
-                                "https://github.com/TaTaTa/PuPuPU",
-                                List.of("tag1", "tag2"),
-                                Collections.emptyList())),
-                2);
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("list:1")).thenReturn(links);
-
-        // Act
-        var result = repository.get(chatId);
-
-        // Assert
-        Assertions.assertEquals(links, result);
+                List.of(new LinkResponse(1L, "https://github.com/a/b", List.of(), List.of("java"))), 1);
+        repository.put(1L, links);
+        var serialized = ArgumentCaptor.forClass(String.class);
+        verify(values).set(eq("list:1"), serialized.capture(), eq(Duration.ofSeconds(30)));
+        when(values.get("list:1")).thenReturn(serialized.getValue());
+        assertEquals(links, repository.get(1L));
     }
 
     @Test
-    @DisplayName("Проверка метода инвалидации. Позитивный сценарий.")
-    void test3() {
-        // Arrange
-        Long chatId = 1L;
-        var keyCaptor = ArgumentCaptor.forClass(String.class);
+    void malformedOrOldCacheIsInvalidated() {
+        when(values.get("list:1")).thenReturn("invalid-json");
+        assertNull(repository.get(1L));
+        verify(redis).delete("list:1");
+    }
 
-        // Act
-        repository.invalidate(chatId);
+    @Test
+    void missingCacheReturnsNull() {
+        assertNull(repository.get(1L));
+    }
 
-        // Assert
-        verify(redisTemplate).delete(keyCaptor.capture());
-        Assertions.assertEquals("list:1", keyCaptor.getValue());
+    @Test
+    void invalidateDeletesOnlyThatChatsKey() {
+        repository.invalidate(7L);
+        verify(redis).delete("list:7");
     }
 }

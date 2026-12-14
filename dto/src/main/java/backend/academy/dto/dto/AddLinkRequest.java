@@ -9,4 +9,9 @@ import java.util.List;
 public record AddLinkRequest(
         @JsonProperty("url") @ValidUrl String url,
         @JsonProperty("tags") @ValidTags List<String> tags,
-        @JsonProperty("filters") @ValidFilters List<String> filters) {}
+        @JsonProperty("filters") @ValidFilters List<String> filters) {
+    public AddLinkRequest {
+        tags = tags == null ? List.of() : tags;
+        filters = filters == null ? List.of() : filters;
+    }
+}

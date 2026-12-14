@@ -107,7 +107,7 @@ public class LinkJdbcRepository implements LinkRepository {
         String sql =
                 """
             UPDATE link AS l
-            SET l.tags = ?
+            SET tags = ?
             FROM url AS u
             WHERE l.id = ? AND l.url_id = u.id
             RETURNING l.id, u.url, l.filters, l.tags

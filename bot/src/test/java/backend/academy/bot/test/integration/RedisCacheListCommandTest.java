@@ -30,6 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
             RedisCacheListCommandRepository.class,
             LinkScrapperService.class,
             LinkScrapperClient.class,
+            org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration.class,
             RedisAutoConfiguration.class
         })
 @Testcontainers

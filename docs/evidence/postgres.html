@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:32px;background:#11251e;color:#eff8ed;font:18px system-ui}h1{font-size:25px;margin:0 0 22px;color:#a8e1ae}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:20px/1.45 monospace;margin:0}.caption{font-size:13px;color:#9eb8a9;margin-top:24px}</style><h1>SIGKILL primary → promotion → новый CRUD</h1><pre>Перед сбоем: состояние физической репликации
+standby:streaming:async
+ Container link-tracker-postgres-primary-1  Killing
+ Container link-tracker-postgres-primary-1  Killed
+Новый primary: postgres-standby; переключение заняло 0 с.
+PASS: auth, INSERT, SELECT, UPDATE, validation, Redis write/read/invalidation
+
+ Container link-tracker-postgres-primary-1  Starting
+ Container link-tracker-postgres-primary-1  Started
+standby|streaming|async
+postgres-primary вернулся как standby. Старая копия сохранена рядом с PGDATA.</pre><div class="caption">Выдержки из фактического вывода проверки · 13.12.2026 · полные журналы: docs/evidence/</div>

@@ -1,0 +1,15 @@
+#8 23.40 15:13:27 [INFO] BUILD SUCCESS
+#9 11.47 15:13:39 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.071 s -- in backend.academy.bot.test.unit.RedisCacheListCommandRepositoryTest
+#9 11.86 15:13:39 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.395 s -- in backend.academy.bot.test.unit.RedisCacheUpdateRepositoryTest
+#9 11.89 15:13:39 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in backend.academy.bot.test.unit.ConverterTest
+#9 12.28 15:13:39 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.374 s -- in backend.academy.bot.test.unit.HelpCommandTest
+#9 12.39 15:13:40 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.108 s -- in backend.academy.bot.test.unit.ChatUpdateBatchProcessorTest
+#9 12.44 15:13:40 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.048 s -- in backend.academy.bot.test.unit.ListCommandTest
+#9 12.55 15:13:40 [INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+#9 24.71 15:13:52 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.103 s -- in backend.academy.scrapper.test.unit.MessageFormatterServiceTest
+#9 27.11 15:13:54 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.370 s -- in backend.academy.scrapper.test.unit.KafkaNotificationServiceTest
+#9 27.15 15:13:54 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in backend.academy.scrapper.test.unit.ParsingTest
+#9 27.41 15:13:55 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.257 s -- in backend.academy.scrapper.test.unit.RestNotificationServiceTest
+#9 27.55 15:13:55 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.146 s -- in backend.academy.scrapper.test.unit.LinkOwnershipTest
+#9 27.64 15:13:55 [INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+#9 27.64 15:13:55 [INFO] BUILD SUCCESS

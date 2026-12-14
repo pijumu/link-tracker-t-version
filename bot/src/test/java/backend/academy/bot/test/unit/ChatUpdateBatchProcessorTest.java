@@ -1,6 +1,7 @@
 package backend.academy.bot.test.unit;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -28,7 +29,7 @@ public class ChatUpdateBatchProcessorTest {
 
     @BeforeEach
     void setUp() {
-        sender = spy(new MessageSenderService(bot));
+        sender = spy(new MessageSenderService(bot, mock(org.springframework.data.redis.core.StringRedisTemplate.class)));
         chatUpdateBatchProcessor = new ChatUpdateBatchProcessor(sender);
     }
 

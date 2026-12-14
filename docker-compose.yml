@@ -1,118 +1,260 @@
+name: link-tracker
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 768m
+
+x-kafka-env: &kafka-env
+  CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+  KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
+  KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+
 services:
-  postgresql:
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    volumes: [./.secrets/htpasswd:/etc/nginx/htpasswd:ro]
+    networks: [edge]
+    depends_on:
+      bot: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/health]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  bot:
+    <<: *app
+    build:
+      context: .
+      args: {MODULE: bot}
+    environment:
+      SPRING_PROFILES_ACTIVE: web
+      APP_SCRAPPER_URL: http://scrapper-net:8081
+      SPRING_DATA_REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run sh scripts/init.sh}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+    networks:
+      edge:
+      api: {ipv4_address: 172.30.10.10}
+      cache:
+      events:
+    depends_on:
+      scrapper: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:8080/actuator/health]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  scrapper-net:
+    build: ./deploy/firewall
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: [no-new-privileges:true]
+    networks:
+      api: {ipv4_address: 172.30.10.20}
+      database: {ipv4_address: 172.30.20.20}
+      events: {ipv4_address: 172.30.40.20}
+      egress:
+    healthcheck:
+      test: [CMD, test, -f, /tmp/ready]
+      interval: 5s
+      retries: 5
+
+  scrapper:
+    <<: *app
+    build:
+      context: .
+      args: {MODULE: scrapper}
+    network_mode: service:scrapper-net
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-primary:5432,postgres-standby:5432/scrapper?targetServerType=primary&hostRecheckSeconds=2&connectTimeout=3&socketTimeout=10
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Run sh scripts/init.sh}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      SO_TOKEN_KEY: ${SO_TOKEN_KEY:-}
+    depends_on:
+      scrapper-net: {condition: service_healthy}
+      liquibase: {condition: service_completed_successfully}
+      kafka-1: {condition: service_healthy}
+      kafka-2: {condition: service_healthy}
+      kafka-3: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:8081/actuator/health]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  postgres-primary:
     image: postgres:16
-    ports:
-      - "5432:5432"
+    # No automatic restart after a simulated crash: fencing prevents two primaries.
+    restart: "no"
     environment:
       POSTGRES_DB: scrapper
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/init.sh}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Run sh scripts/init.sh}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run sh scripts/init.sh}
+    command: [postgres, -c, wal_level=replica, -c, max_wal_senders=10, -c, wal_keep_size=256MB]
     volumes:
-      - postgresql:/var/lib/postgresql/data
+      - pg-primary:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     networks:
-      - backend
+      database: {ipv4_address: 172.30.20.10}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d scrapper']
+      interval: 5s
+      retries: 20
+
+  postgres-standby:
+    image: postgres:16
+    restart: "no"
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/init.sh}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Run sh scripts/init.sh}
+    entrypoint: [sh, /standby.sh]
+    volumes:
+      - pg-standby:/var/lib/postgresql/data
+      - ./deploy/postgres/standby.sh:/standby.sh:ro
+    networks:
+      database: {ipv4_address: 172.30.20.11}
+    depends_on:
+      postgres-primary: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d scrapper']
+      interval: 5s
+      retries: 30
 
   liquibase:
     image: liquibase/liquibase:4.25
-    depends_on:
-      - postgresql
-    command:
-      - --changelog-file=master.xml
-      - --driver=org.postgresql.Driver
-      - --url=jdbc:postgresql://postgresql:5432/scrapper
-      - --username=${POSTGRES_USER}
-      - --password=${POSTGRES_PASSWORD}
-      - update
-    volumes:
-      - ./migrations:/liquibase/changelog
-    networks:
-      - backend
-
-  zookeeper:
-    image: confluentinc/cp-zookeeper:latest
-    hostname: zookeeper
-    container_name: zookeeper
-    ports:
-      - "2181:2181"
     environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-    volumes:
-      - zookeeper-data:/var/lib/zookeeper/data
-    networks:
-      - backend
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres-primary:5432,postgres-standby:5432/scrapper?targetServerType=primary
+      LIQUIBASE_COMMAND_USERNAME: ${POSTGRES_USER:-postgres}
+      LIQUIBASE_COMMAND_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/init.sh}
+    command: [--changelog-file=master.xml, update]
+    volumes: [./migrations:/liquibase/changelog:ro]
+    networks: [database]
+    depends_on:
+      postgres-primary: {condition: service_healthy}
+      postgres-standby: {condition: service_healthy}
+
+  redis:
+    image: redis:7.2.3-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run sh scripts/init.sh}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
+    volumes: [redis-data:/data]
+    networks: [cache]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG']
+      interval: 5s
+      retries: 10
 
   kafka-1:
-    image: confluentinc/cp-kafka:latest
-    hostname: kafka
-    container_name: kafka-1
-    ports:
-      - "19092:19092"
+    image: apache/kafka:3.7.2
+    restart: "no"
     environment:
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:9092,DOCKER://localhost:19092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,DOCKER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
-      KAFKA_BROKER_ID: 1
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
-      KAFKA_MIN_IN_SYNC_REPLICAS: 2
-    depends_on:
-      - zookeeper
-    volumes:
-      - kafka-1-data:/var/lib/kafka/data
+      <<: *kafka-env
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:9092
+    volumes: [kraft-1-data:/var/lib/kafka/data]
     networks:
-      - backend
-
+      events: {ipv4_address: 172.30.40.11}
+    healthcheck:
+      test: [CMD-SHELL, '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    mem_limit: 768m
 
   kafka-2:
-    image: confluentinc/cp-kafka:latest
-    hostname: kafka
-    container_name: kafka-2
-    ports:
-      - "29092:29092"
+    image: apache/kafka:3.7.2
+    restart: "no"
     environment:
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:9092,DOCKER://localhost:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,DOCKER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
-      KAFKA_BROKER_ID: 2
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
-      KAFKA_MIN_IN_SYNC_REPLICAS: 2
-    depends_on:
-      - zookeeper
-    volumes:
-      - kafka-2-data:/var/lib/kafka/data
+      <<: *kafka-env
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:9092
+    volumes: [kraft-2-data:/var/lib/kafka/data]
     networks:
-      - backend
+      events: {ipv4_address: 172.30.40.12}
+    healthcheck:
+      test: [CMD-SHELL, '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    mem_limit: 768m
 
-  kafka-ui:
-    image: provectuslabs/kafka-ui:latest
-    container_name: kafka-ui
-    ports:
-      - "8082:8080"
+  kafka-3:
+    image: apache/kafka:3.7.2
+    restart: "no"
     environment:
-      DYNAMIC_CONFIG_ENABLED: 'true'
-    volumes:
-      - ./kui/config.yml:/etc/kafkaui/config.yaml
-      - ./kui/config.yml:/etc/kafkaui/dynamic_config.yaml
+      <<: *kafka-env
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:9092
+    volumes: [kraft-3-data:/var/lib/kafka/data]
     networks:
-      - backend
-
-  redis:
-    image: redis:latest
-    container_name: redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis:/var/lib/redis/data
-    networks:
-      - backend
+      events: {ipv4_address: 172.30.40.13}
+    healthcheck:
+      test: [CMD-SHELL, '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    mem_limit: 768m
 
 volumes:
-  postgresql:
-  zookeeper-data:
-  kafka-1-data:
-  kafka-2-data:
-  redis:
+  pg-primary:
+  pg-standby:
+  redis-data:
+  kraft-1-data:
+  kraft-2-data:
+  kraft-3-data:
 
 networks:
-  backend:
+  edge:
+    ipam: {config: [{subnet: 172.30.0.0/24}]}
+  api:
+    internal: true
+    ipam: {config: [{subnet: 172.30.10.0/24}]}
+  database:
+    internal: true
+    ipam: {config: [{subnet: 172.30.20.0/24}]}
+  cache:
+    internal: true
+    ipam: {config: [{subnet: 172.30.30.0/24}]}
+  events:
+    internal: true
+    ipam: {config: [{subnet: 172.30.40.0/24}]}
+  egress:
+    ipam: {config: [{subnet: 172.30.50.0/24}]}

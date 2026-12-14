@@ -18,13 +18,13 @@ public class ClientConfig {
 
     @Bean
     public GithubClient githubClient(ClientProperties clientProperties) {
-        RestClient restClient = RestClient.builder()
+        RestClient.Builder builder = RestClient.builder()
                 .baseUrl(clientProperties.github().url())
-                .defaultHeader(
-                        HttpHeaders.AUTHORIZATION,
-                        "Bearer " + clientProperties.github().token())
-                .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
-                .build();
+                .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json");
+        if (clientProperties.github().token() != null && !clientProperties.github().token().isBlank()) {
+            builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + clientProperties.github().token());
+        }
+        RestClient restClient = builder.build();
         HttpServiceProxyFactory httpServiceProxyFactory = HttpServiceProxyFactory.builderFor(
                         RestClientAdapter.create(restClient))
                 .build();

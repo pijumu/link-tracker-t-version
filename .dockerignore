@@ -1,0 +1,12 @@
+.git
+**/target
+.env
+.secrets
+backups
+log.json
+**/*.log
+**/log.json
+docs
+meta
+__pycache__
+output

@@ -25,3 +25,9 @@ hs_err_pid*
 
 ### env file ###
 .env
+
+# Local deployment secrets and database backups
+.secrets/
+backups/
+
+__pycache__/

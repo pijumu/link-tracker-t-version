@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Link Tracker</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><main>
+<header><div class="eyebrow">LINK TRACKER / ЛОКАЛЬНЫЙ СТЕНД</div><h1>Важные ссылки.<br>Все обновления рядом.</h1><p>Следите за репозиториями GitHub и вопросами Stack Overflow в одном месте.</p></header>
+<div id="status" role="status" aria-live="polite">Подключаемся…</div>
+<section><h2>Добавить ссылку</h2><form id="add-form"><label>Ссылка<input id="url" type="url" required maxlength="140" placeholder="https://github.com/spring-projects/spring-boot"></label><label>Теги <span>через запятую, до трёх</span><input id="tags" maxlength="152" placeholder="java, работа"></label><button type="submit">Отслеживать</button></form></section>
+<section><div class="section-heading"><h2>Мои ссылки <span id="count">0</span></h2><button class="secondary" id="refresh">Обновить</button></div><form id="filter-form" class="filter"><label>Фильтр по тегу<input id="filter" maxlength="50" placeholder="Все теги"></label><button class="secondary">Найти</button></form><p id="cache" class="muted"></p><div id="links"></div></section>
+<section><div class="section-heading"><h2>Уведомления</h2><button class="secondary" id="refresh-events">Обновить</button></div><p class="muted">«Тест события» отправляет сообщение через Kafka. После обработки оно появится здесь. Хранятся последние 100 сообщений за 7 дней.</p><ol id="events"></ol></section>
+<footer>Одна защищённая рабочая область · Front → Bot → Scrapper · PostgreSQL / Redis / Kafka</footer>
+</main></body></html>

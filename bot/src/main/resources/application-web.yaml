@@ -1,0 +1,15 @@
+app:
+  telegram-enabled: false
+  bot:
+    telegram-token: '1:unused-web-mode'
+  notifications:
+    mode: realtime
+spring:
+  kafka:
+    consumer.properties:
+      fetch.min.bytes: 1
+      fetch.max.wait.ms: 500
+      max.poll.interval.ms: 300000
+  data.redis.timeout: 3s
+management:
+  endpoints.web.exposure.include: health,info

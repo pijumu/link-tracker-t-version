@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:32px;background:#11251e;color:#eff8ed;font:18px system-ui}h1{font-size:25px;margin:0 0 22px;color:#a8e1ae}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:20px/1.45 monospace;margin:0}.caption{font-size:13px;color:#9eb8a9;margin-top:24px}</style><h1>Разрешение, запрет и восстановление доступа</h1><pre>Разрешено: Scrapper -&gt; PostgreSQL:5432
+Connection to postgres-primary (172.30.20.10) 5432 port [tcp/postgresql] succeeded!
+Запрещено: Scrapper -&gt; Kafka controller:9093
+Сегментация: Bot -&gt; PostgreSQL запрещено
+PASS: database access fails while the firewall rule is disabled
+PASS: uncached SELECT after firewall / database recovery
+PASS: запрет легитимного трафика вызвал ошибку; правило восстановлено.</pre><div class="caption">Выдержки из фактического вывода проверки · 13.12.2026 · полные журналы: docs/evidence/</div>

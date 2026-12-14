@@ -1,0 +1,16 @@
+app:
+  link-update-events.replicas: 3
+spring:
+  kafka:
+    admin.fail-fast: true
+    producer.properties:
+      linger.ms: 10
+      delivery.timeout.ms: 20000
+      request.timeout.ms: 5000
+      max.block.ms: 10000
+  datasource.hikari:
+    connection-timeout: 5000
+    validation-timeout: 2000
+management:
+  health.redis.enabled: false
+  endpoints.web.exposure.include: health,info

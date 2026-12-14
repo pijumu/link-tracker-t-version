@@ -50,10 +50,10 @@ public class KafkaNotificationService implements NotificationService {
                                         .setHeader(KafkaHeaders.TOPIC, props.topic())
                                         .build();
                                 kafkaTemplate.send(msg).get();
+                                urlService.updateLastTimeUpdated(update.url(), update.createdAt());
                             } catch (Exception e) {
                                 log.error("Ошибка отправки в main topic: {}", update.urlId(), e);
                             }
-                            urlService.updateLastTimeUpdated(update.url(), update.createdAt());
                         }),
                         kafkaPool))
                 .toList();

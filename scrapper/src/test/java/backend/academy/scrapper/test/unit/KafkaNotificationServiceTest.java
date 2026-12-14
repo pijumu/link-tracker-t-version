@@ -77,4 +77,17 @@ public class KafkaNotificationServiceTest {
         Assertions.assertEquals(
                 update.url(), messageCaptor.getValue().getPayload().url());
     }
+    @Test
+    void failedPublicationDoesNotAdvanceUpdateTimestamp() {
+        var update = new UpdateWithMessageDto(1L, "myUrl", Instant.now(), "description", List.of(1L));
+        when(kafkaTemplate.send(any(Message.class)))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker unavailable")));
+        kafkaService.notify(List.of(List.of(update)));
+        org.mockito.Mockito.verifyNoInteractions(urlService);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void tearDown() {
+        executor.shutdown();
+    }
 }

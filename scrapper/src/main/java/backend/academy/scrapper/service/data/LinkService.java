@@ -77,6 +77,10 @@ public class LinkService {
 
     @Transactional
     public LinkResponse updateLinkTags(Long chatId, Long linkId, UpdateTagsRequest tags) {
+        boolean owned = linkRepository.findAllByChatId(chatId).stream().anyMatch(link -> link.id().equals(linkId));
+        if (!owned) {
+            throw new NoSuchLinkException("Ссылка не найдена");
+        }
         LinkDto link = linkRepository
                 .updateTagsByLinkId(linkId, tags.tags())
                 .orElseThrow(() -> new NoSuchLinkException("Не была найдена ссылка с linkId: " + linkId));
